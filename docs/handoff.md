@@ -46,7 +46,20 @@ store write failures during a scan are now counted and stop files being marked m
   metadata-only for untrusted downloads until that is validated); no generated-art cache (`cache.py`); no durable job queue, leases or
   priorities (B3); permission-downgrade handling belongs to privacy modes (B6); one worker at a time, no pooling; the memory cap and
   kill-on-close are Windows-only; the 2-second script limit has not been measured on slow disks or antivirus.
-  **Next: section C (safe to adopt)**; A7 (recognition trial) needs a person.
+  **Next: C2 (measure scale)**; A7 (recognition trial) needs a person.
+- **Import and recover (C1)** (`legacy.py`, `backup.py`, schema 7, `tests\test_migration.py`): `shelf --import-legacy [library.sqlite3]`
+  reads the earlier prototype's catalog through a read-only copy (default `%LOCALAPPDATA%\ShelfVisual\library.sqlite3`) and writes
+  nothing to it. The whole import is one transaction keyed by database and card id, so an interrupted run changes nothing and a repeat
+  adds nothing or overwrites a later edit. Titles, notes, chosen covers (byte for byte) and saved flags go onto the card for the same file
+  when the catalog has one, filling only what you have not written; other cards wait, marked missing, in a never-scanned "Earlier Shelf"
+  folder and move onto the real card when you add the folder and run the import again. `section` becomes a collection, `links` become
+  confirmed links when both ends are known (the rest are kept for repair). A bad row is quarantined with a reason in the printed report.
+  `backup.py` makes SQLite online backups with a manifest (format, schema, counts, checksum), keeps the newest 7 daily ones in
+  `<catalog>\backups` (one is made at start-up if today's is missing), and `shelf --restore BACKUP` verifies, keeps a copy of the old catalog
+  in `backups\before-restore`, applies today's privacy policy to the backup, then switches. Not done or not verified: **never run against
+  the real ShelfVisual data** (only synthetic fixtures; run the import on a copy first); no window for import, backup or restore yet
+  (command line only); backups are not encrypted, have no storage limit or separate-drive export yet, and nothing rebuilds previews after a
+  restore except the next scan; `names` and `counts` from the old catalog are checked but not kept.
 - **Privacy is reversible (B6)** (`privacy.py`, `ui/privacy_dialog.py`, schema 6, `tests\test_privacy.py`, `tests\test_privacy_ui.py`):
   per-folder **metadata only** (`roots.privacy`; the scan swaps in a reader that opens nothing, purges stored readings and every cover
   including pasted ones in one transaction, keeps owner text, shows the affected counts first), owner **exclusions** (`exclusions` table;

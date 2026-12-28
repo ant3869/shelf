@@ -33,6 +33,8 @@ approve a folder with **Add folder…** or `--add <folder>`. Scanning only reads
 | `--catalog <dir>` | Keep the catalog elsewhere (default `%LOCALAPPDATA%\ShelfDemo`) |
 | `--add <dir>` | Approve and scan a folder (repeatable) |
 | `--version` | Print the version and exit |
+| `--import-legacy [file]` | Import the earlier Shelf's catalog, then exit |
+| `--restore <backup>` | Restore a verified backup, then exit |
 
 ## Try the review flow
 
@@ -73,6 +75,19 @@ notes wait for you if you stop excluding it. **Forget this folder** erases its c
 export of your own words first) and Shelf will not import it again until you choose **Allow this folder again**. Backups can
 still hold older data; restoring one through `privacy.restore_backup` first applies today's choices.
 
+## Bring over the old Shelf, and back up
+
+```powershell
+shelf --import-legacy "$env:LOCALAPPDATA\ShelfVisual\library.sqlite3"   # read-only copy; safe to repeat
+shelf --restore "$env:LOCALAPPDATA\ShelfDemo\backups\catalog-20261228-090000.sqlite3"
+```
+
+The import brings your titles, notes, chosen covers, saved flags, sections (as collections) and links from the earlier Shelf.
+It never writes to the old catalog; cards for files Shelf does not know yet wait in **Earlier Shelf** until you add their folder and
+run the import again. A bad row is skipped and listed in the report. Shelf keeps a rolling seven daily backups of the catalog in
+`backups\` beside it (they hold your private notes, not your files). A restore checks the backup first, keeps a copy of the catalog it
+replaces, and applies today's privacy choices before switching.
+
 ## Look and feel
 
 The interface uses the Nexco Dark design tokens (`shelf_app/theme.py`, applied in `ui/style.py`): near-black surfaces,
@@ -82,7 +97,7 @@ Segoe UI and Consolas; to bundle them, drop the `.ttf` files into `shelf_app/ass
 ## Test it
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest                 # 243 pass
+.\.venv\Scripts\python.exe -m pytest                 # 269 pass
 .\.venv\Scripts\python.exe -B checks\check_baseline.py   # the frozen reference: Ran 9 tests, OK
 .\.venv\Scripts\python.exe tools\screenshots.py      # docs\screenshots\*.png (headless)
 ```

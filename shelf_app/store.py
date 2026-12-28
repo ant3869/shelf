@@ -13,7 +13,7 @@ from typing import Any, Iterator, NamedTuple
 from .model import Cover, Evidence, Outcome
 from .policy import MISSING_CONFIRM_SECONDS, POLICY_VERSION
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 EDITABLE = frozenset({"display_name", "note", "next_action", "purpose", "cover", "saved", "work_state", "separate"})
 RELATION_STATES = frozenset({"pending", "confirmed", "rejected"})
 LINKED = "linked"  # a relation the owner made by hand

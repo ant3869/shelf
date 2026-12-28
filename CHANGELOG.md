@@ -6,6 +6,17 @@ every release upgrades older catalogs in place when they are opened.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
+Catalog schema 6 → 7 (applied automatically).
+
+### Added
+- **Import the earlier Shelf** (`shelf --import-legacy`): brings titles, notes, chosen covers, saved flags, sections (as collections) and
+  links across from the prototype's catalog, read-only and safe to repeat. Cards for files Shelf does not know yet wait in
+  "Earlier Shelf" and move onto the real card once the folder is added. A bad row is skipped and reported.
+- **Backups and restore**: a rolling seven daily backups beside the catalog (made at start-up), each with a checksum manifest;
+  `shelf --restore` verifies a backup, keeps a copy of the catalog it replaces, and applies today's privacy choices first.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added
@@ -66,7 +77,8 @@ First recognition demo (plan tickets A1–A6).
 - A synthetic demo collection, a recorded build environment (`docs/environment.md`, `requirements.lock`), and the recognition trial
   procedure (`docs/recognition.md`).
 
-[Unreleased]: https://github.com/ant3869/shelf/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/ant3869/shelf/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/ant3869/shelf/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ant3869/shelf/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ant3869/shelf/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ant3869/shelf/releases/tag/v0.1.0
