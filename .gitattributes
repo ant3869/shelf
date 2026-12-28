@@ -1,0 +1,10 @@
+# Normalise text to LF in the repo; Windows checkouts may use CRLF.
+* text=auto
+
+*.png binary
+*.ico binary
+*.ttf binary
+*.otf binary
+
+# The frozen prototype is verified by SHA-256 (checks/check_baseline.py), so its bytes must never be rewritten.
+reference/** -text

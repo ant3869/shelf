@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shelf-app"
+dynamic = ["version"]
+description = "Shelf: a visual library for the things you make and the things you find"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+keywords = ["library", "gallery", "catalog", "scripts", "psd", "windows", "pyside6"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Desktop Environment :: File Managers",
+]
+dependencies = [
+    "Pillow>=10.1",
+    "PySide6>=6.7",
+    "psd-tools>=1.29",
+    "tree-sitter>=0.23",
+    "tree-sitter-powershell>=0.25",
+    "watchdog>=4",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-cov"]
+
+[project.scripts]
+shelf = "shelf_app.__main__:main"
+
+[project.urls]
+Changelog = "https://github.com/ant3869/shelf/blob/main/CHANGELOG.md"
+Issues = "https://github.com/ant3869/shelf/issues"
+
+[tool.setuptools.dynamic]
+version = {attr = "shelf_app.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["shelf_app*"]
+
+[tool.setuptools.package-data]
+shelf_app = ["migrations/*.sql", "assets/*.svg", "assets/fonts/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
