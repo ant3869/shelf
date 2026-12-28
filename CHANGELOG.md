@@ -6,6 +6,22 @@ every release upgrades older catalogs in place when they are opened.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
+### Added
+- **Your shelf at a glance**: with nothing selected, the right pane is now an overview: colour-coded bars for what kind of thing you
+  have (scripts, pictures and design, projects, downloads and installers) and for when you last touched things (this week to over two
+  years ago). Click a bar to show only those; short lists point to things left half-done, forgotten things you know the purpose of, and
+  new arrivals.
+- **Tiles that say what they are**: each card has a coloured top edge for its family of file, a kind chip (PY, PS, PSD, ZIP, EXE, PRJ,
+  SET...) and how long ago it was last changed, from green (fresh) to purple (over two years).
+- **Why you might have it / How you could use it** in the inspector: where it lives and what is beside it, when it last changed, what you
+  did with it, and a run line, options or next step built from what was read (nothing is guessed; it says so when it cannot tell).
+- Filters for a whole family of files ("Scripts & code (all)") and for when you last touched a card.
+
+### Changed
+- The right pane is a little wider.
+
 ## [0.4.0] - 2026-12-28
 
 Catalog schema 6 → 7 (applied automatically).
@@ -77,7 +93,8 @@ First recognition demo (plan tickets A1–A6).
 - A synthetic demo collection, a recorded build environment (`docs/environment.md`, `requirements.lock`), and the recognition trial
   procedure (`docs/recognition.md`).
 
-[Unreleased]: https://github.com/ant3869/shelf/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/ant3869/shelf/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/ant3869/shelf/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ant3869/shelf/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ant3869/shelf/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ant3869/shelf/compare/v0.1.0...v0.2.0

@@ -1,12 +1,14 @@
 """The center pane: a model-driven grid with stable order, progressive covers and keyboard use."""
 from __future__ import annotations
 
+import time
 from typing import Callable
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QPoint, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QKeyEvent, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractItemView, QListView, QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
+from .. import visuals
 from ..compose import CardView
 from ..theme import DARK, RADIUS_LG, RADIUS_XL, TEXT_BADGE, TEXT_SM, TEXT_XS, Palette, mix
 
@@ -88,6 +90,7 @@ class CardModel(QAbstractListModel):
 class CardDelegate(QStyledItemDelegate):
     def __init__(self, theme: Palette = DARK, parent=None) -> None:
         super().__init__(parent)
+        self.theme = theme
         self.c = _Colours(theme)
 
     def sizeHint(self, option: QStyleOptionViewItem, index: QModelIndex) -> QSize:
@@ -107,6 +110,12 @@ class CardDelegate(QStyledItemDelegate):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(c.focus if selected else c.border, 1))
         painter.drawRoundedRect(outer.adjusted(0.5, 0.5, -0.5, -0.5), RADIUS_XL, RADIUS_XL)
+        now = time.time()
+        accent = QColor(getattr(self.theme, visuals.family_of(view.kind).token))  # one colour per family of file
+        painter.save()
+        painter.setClipPath(path)
+        painter.fillRect(QRectF(outer.x(), outer.y(), outer.width(), 4), accent)
+        painter.restore()
 
         cover = QRect(int(outer.x()) + 10, int(outer.y()) + 10, int(outer.width()) - 20, COVER_HEIGHT)
         matte = QPainterPath()
@@ -150,13 +159,38 @@ class CardDelegate(QStyledItemDelegate):
         painter.drawText(QRect(x, y + 21, width, 16), Qt.AlignmentFlag.AlignVCenter,
                          QFontMetrics(meta).elidedText(line, Qt.TextElideMode.ElideRight, width))
         extra = f" · {view.children or view.members} items" if view.kind in ("group", "pack", "project") else ""
-        painter.drawText(QRect(x, y + 39, width, 16), Qt.AlignmentFlag.AlignVCenter, view.kind_label + extra)
+        chip_end = self._kind_chip(painter, badge, x, y + 39, view.kind, accent)
+        painter.setPen(c.secondary)
+        painter.setFont(meta)
+        age = visuals.short_age(view.touched, now)
+        age_text = "" if not age else (age if age == "today" else f"{age} ago")
+        age_width = QFontMetrics(meta).horizontalAdvance(age_text) + 2
+        room = width - (chip_end - x) - 6 - age_width
+        painter.drawText(QRect(chip_end + 6, y + 39, room, 16), Qt.AlignmentFlag.AlignVCenter,
+                         QFontMetrics(meta).elidedText(view.kind_label + extra, Qt.TextElideMode.ElideRight, room))
+        bucket = visuals.bucket_of(view.touched, now)
+        if age_text and bucket:
+            painter.setPen(QColor(getattr(self.theme, bucket.token)))  # fresh to old: green, teal, blue, amber, purple
+            painter.drawText(QRect(x + width - age_width, y + 39, age_width, 16),
+                             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, age_text)
 
         if option.state & QStyle.StateFlag.State_HasFocus:  # keyboard focus ring, on top of the selection border
             painter.setPen(QPen(c.focus, 2))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(outer.adjusted(1, 1, -1, -1), RADIUS_XL, RADIUS_XL)
         painter.restore()
+
+    def _kind_chip(self, painter: QPainter, font: QFont, x: int, y: int, kind: str, accent: QColor) -> int:
+        """A short code for the kind (PY, PSD, ZIP...) in its family colour. Returns the x where the chip ends."""
+        text = visuals.KIND_CODE.get(kind, visuals.KIND_CODE["file"])
+        rect = QRect(x, y + 1, QFontMetrics(font).horizontalAdvance(text) + 12, 15)
+        painter.setPen(QPen(accent, 1))
+        painter.setBrush(QColor(mix(accent.name(), self.theme.card, 22)))
+        painter.drawRoundedRect(rect, 5, 5)
+        painter.setPen(accent)
+        painter.setFont(font)
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
+        return rect.right() + 1
 
     def _badge(self, painter: QPainter, font: QFont, x: int, y: int, text: str | None, warn: bool = False) -> None:
         """A soft status badge: tinted fill, 1px tinted border, accent text. Neutral unless it warns."""

@@ -64,6 +64,7 @@ class CardView:
     collections: frozenset[str] = frozenset()
     hidden: bool = False  # the owner took it off the shelf; the Hidden section still lists it
     split: bool = False  # the owner pulled this item out of its group
+    touched: float | None = None  # when the file last changed, as epoch seconds; None when unknown (e.g. a held legacy card)
 
     @property
     def sort_title(self) -> str:
@@ -159,7 +160,7 @@ def compose(data: CardData) -> CardView:
         warnings=ev.warnings if ev else (), facts=ev.facts if ev else {}, parent_id=data.parent_id,
         size=data.size, reader=ev.reader if ev else "", file_revision=data.file_revision, inbox=data.inbox,
         separate=ann.separate, parent_separate=data.parent_separate, collections=data.collections,
-        hidden=data.hidden, split=data.split)
+        hidden=data.hidden, split=data.split, touched=data.mtime_ns / 1e9 if data.mtime_ns > 0 else None)
 
 
 def fact_lines(view: CardView) -> list[str]:

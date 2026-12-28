@@ -1,8 +1,10 @@
 """Filtering and stable ordering of composed cards. Search is optional; browsing never requires it."""
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
+from . import visuals
 from .compose import CardView
 
 SECTIONS = ("library", "inbox", "saved", "in_progress", "collection", "hidden")
@@ -15,6 +17,7 @@ class Filter:
     text: str = ""
     show_individual: bool = False  # members of a group appear on their own only when asked
     collection: str = ""  # a collection id, used with section "collection"
+    age: str = ""  # an AgeBucket key from visuals: only cards last touched in that window
 
 
 @dataclass(frozen=True)
@@ -23,9 +26,10 @@ class Page:
     next_anchor: tuple[str, str] | None
 
 
-def select(views: list[CardView], flt: Filter) -> list[CardView]:
+def select(views: list[CardView], flt: Filter, now: float | None = None) -> list[CardView]:
     """Matching cards ordered by title, with the card id as the final tie-breaker so the order never shuffles."""
     needle = flt.text.casefold().strip()
+    clock = time.time() if now is None else now
     out = []
     for v in views:
         if v.parent_id and not (flt.show_individual or v.parent_separate):
@@ -43,6 +47,8 @@ def select(views: list[CardView], flt: Filter) -> list[CardView]:
         if flt.section == "in_progress" and v.work_state != "in_progress":
             continue
         if flt.kinds and v.kind not in flt.kinds:
+            continue
+        if flt.age and getattr(visuals.bucket_of(v.touched, clock), "key", None) != flt.age:
             continue
         if needle and needle not in f"{v.title} {v.purpose or ''} {v.rel_path}".casefold():
             continue

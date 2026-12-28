@@ -5,6 +5,8 @@ import io
 import logging
 import subprocess
 import sys
+import time
+from collections import Counter
 from pathlib import Path
 from datetime import datetime, timezone
 from threading import Event
@@ -17,7 +19,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QHBox
                                QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
                                QSplitter, QVBoxLayout, QWidget)
 
-from .. import __version__, compose, grouping, privacy, query, scan
+from .. import __version__, compose, grouping, privacy, query, scan, visuals
 from ..jobs import LocalRunner, Runner, WorkerRunner
 from ..model import ReaderError
 from ..policy import DEFAULT_LIMITS, Limits
@@ -142,7 +144,7 @@ class MainWindow(QMainWindow):
         splitter.addWidget(self.inspector)
         splitter.setStretchFactor(1, 1)
         splitter.setCollapsible(0, False)
-        splitter.setSizes([232, 760, 368])
+        splitter.setSizes([232, 740, 388])
         self.setCentralWidget(splitter)
         self.count_label = QLabel("")
         self.count_label.setTextFormat(Qt.TextFormat.PlainText)
@@ -165,6 +167,9 @@ class MainWindow(QMainWindow):
         self.inspector.link_requested.connect(lambda _id: self.link_cards())
         self.inspector.split_requested.connect(self.split_card)
         self.inspector.relink_requested.connect(lambda _id: self.relink_card())
+        self.inspector.overview.family_chosen.connect(lambda key: self._choose(self.kind_box, f"family:{key}"))
+        self.inspector.overview.age_chosen.connect(lambda key: self._choose(self.age_box, key))
+        self.inspector.overview.card_chosen.connect(self.open_from_overview)
         self.sources.add_requested.connect(self.add_folder_dialog)
         self.sources.rescan_requested.connect(self.rescan_all)
         self.sources.stop_requested.connect(self.stop_scan)
@@ -223,11 +228,21 @@ class MainWindow(QMainWindow):
         self.kind_box = QComboBox()
         self.kind_box.setAccessibleName("Filter by kind")
         self.kind_box.addItem("All kinds", "")
+        for family in (*visuals.FAMILIES, visuals.OTHER):
+            if family.key != "other":
+                self.kind_box.addItem(f"{family.label} (all)", f"family:{family.key}")
         for key, label in compose.KIND_LABELS.items():
             if key != "file":
                 self.kind_box.addItem(label, key)
         self.kind_box.currentIndexChanged.connect(self._filters_changed)
         col.addWidget(self.kind_box)
+        self.age_box = QComboBox()
+        self.age_box.setAccessibleName("Filter by when you last touched it")
+        self.age_box.addItem("Any time", "")
+        for bucket in visuals.AGE_BUCKETS:
+            self.age_box.addItem(f"Touched: {bucket.label.lower()}", bucket.key)
+        self.age_box.currentIndexChanged.connect(self._filters_changed)
+        col.addWidget(self.age_box)
         self.individual = QCheckBox("Show individual items")
         self.individual.toggled.connect(self._filters_changed)
         col.addWidget(self.individual)
@@ -285,9 +300,11 @@ class MainWindow(QMainWindow):
     def _filters_changed(self, *_args) -> None:
         key = self._nav_key()
         section, _, collection = key.partition(":")
-        kind = self.kind_box.currentData()
-        self.flt = query.Filter(section, frozenset({kind}) if kind else frozenset(), self.search.text(),
-                                self.individual.isChecked(), collection)
+        kind = self.kind_box.currentData() or ""
+        family = visuals.family(kind.partition(":")[2]) if kind.startswith("family:") else None
+        kinds = frozenset(family.kinds) if family else frozenset({kind}) if kind else frozenset()
+        self.flt = query.Filter(section, kinds, self.search.text(), self.individual.isChecked(), collection,
+                                self.age_box.currentData() or "")
         self.delete_collection_button.setEnabled(section == "collection")
         self.seen_all_button.setVisible(section == "inbox")
         self.refresh()
@@ -449,6 +466,8 @@ class MainWindow(QMainWindow):
         current, top = self.gallery.current_view(), self.gallery.top_card_id()
         self._views = [compose.compose(c) for c in self.store.cards()]
         self._titles = {v.id: v.title for v in self._views}
+        self._beside = Counter(v.abs_path.parent for v in self._views if not v.parent_id)  # cards per folder, for "beside N others"
+        self.inspector.set_overview(visuals.overview(query.select(self._views, query.Filter()), time.time()))
         self._rebuild_nav()
         visible = query.select(self._views, self.flt)
         roots = self.store.roots()
@@ -482,12 +501,34 @@ class MainWindow(QMainWindow):
         self.inspector.set_collections([(cid, name) for cid, name, _ in self.store.collections()], view.collections)
         self.inspector.set_relations(self._relation_rows(view))
         self.inspector.set_organize(bool(self.store.relink_candidates(view.id)))
+        advice = visuals.guidance(view, time.time(), max(0, self._beside[view.abs_path.parent] - 1),
+                                  len(self.store.relations(view.id, "confirmed")))
+        self.inspector.set_guidance(advice.why, advice.how)
 
     def _more_members(self) -> None:
         view = self.gallery.current_view()
         if view:
             self.inspector.append_members(self.store.members_page(view.id, self.inspector.member_offset, MEMBER_PAGE),
                                           view.members)
+
+    @staticmethod
+    def _choose(box: QComboBox, data: str) -> None:
+        """Pick the entry with this data in a filter box (which refreshes the gallery); the same entry again clears it."""
+        index = box.findData(data)
+        box.setCurrentIndex(0 if index == box.currentIndex() else max(index, 0))
+
+    def open_from_overview(self, card_id: str) -> None:
+        """A card chosen from the overview: show everything again, so the card is certainly in the gallery, then select it."""
+        for box in (self.kind_box, self.age_box):
+            box.blockSignals(True)
+            box.setCurrentIndex(0)
+            box.blockSignals(False)
+        self.search.blockSignals(True)
+        self.search.clear()
+        self.search.blockSignals(False)
+        self.nav.setCurrentRow(0)
+        self._filters_changed()
+        self.select_card(card_id)
 
     def select_card(self, card_id: str) -> None:
         row = self.model.row_of(card_id)

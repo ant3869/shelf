@@ -36,6 +36,14 @@ approve a folder with **Add folder…** or `--add <folder>`. Scanning only reads
 | `--import-legacy [file]` | Import the earlier Shelf's catalog, then exit |
 | `--restore <backup>` | Restore a verified backup, then exit |
 
+## See what you have at a glance
+
+Every tile has a coloured top edge for its family (blue scripts and code, purple pictures and design, green projects, amber downloads
+and installers), a kind chip (PY, PS, PSD, ZIP, EXE, PRJ, SET) and how long ago it was last changed, from green (fresh) to purple
+(over two years). With no card selected, the right pane is **Your shelf at a glance**: bars for what kind of thing you have and when
+you last touched things (click one to filter), and lists of things left half-done, forgotten things you know the purpose of, and new
+arrivals. Select a card and the inspector adds **Why you might have it** and **How you could use it**, built only from what was read.
+
 ## Try the review flow
 
 Select a card, then: **Open folder** (or Enter) reveals the original · **Show evidence** lists every claim with its
@@ -97,7 +105,7 @@ Segoe UI and Consolas; to bundle them, drop the `.ttf` files into `shelf_app/ass
 ## Test it
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest                 # 269 pass
+.\.venv\Scripts\python.exe -m pytest                 # 294 pass
 .\.venv\Scripts\python.exe -B checks\check_baseline.py   # the frozen reference: Ran 9 tests, OK
 .\.venv\Scripts\python.exe tools\screenshots.py      # docs\screenshots\*.png (headless)
 ```

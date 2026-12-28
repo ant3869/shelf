@@ -47,6 +47,14 @@ store write failures during a scan are now counted and stop files being marked m
   priorities (B3); permission-downgrade handling belongs to privacy modes (B6); one worker at a time, no pooling; the memory cap and
   kill-on-close are Windows-only; the 2-second script limit has not been measured on slow disks or antivirus.
   **Next: C2 (measure scale)**; A7 (recognition trial) needs a person.
+- **Visual layer (0.5.0)** (`visuals.py`, `ui/overview.py`, `tests\test_visuals.py`, `tests\test_visuals_ui.py`): file families and colours,
+  how long since a file changed (from the file's modified time), the overview pane, and the why/how text. Not done or not verified:
+  the family colours are a design choice (not from the Nexco Dark spec, which reserves accents for meaning); "last touched" is the file or
+  folder's modified time, which a copy or an unzip resets, so it can read newer than the real history; "forgotten" lists only cards with a
+  stated purpose, and many scripts have none, so the list can be short; the how line is a template (run line, options, start-with file)
+  and is never checked by running anything; the tile and overview were checked on a copy of the real catalog by eye, not by users; there
+  is no map or graph of related cards yet (the next step if this is not enough); the overview recounts the whole library on every refresh
+  (fine at 100 cards, unmeasured at tens of thousands, see C2).
 - **Import and recover (C1)** (`legacy.py`, `backup.py`, schema 7, `tests\test_migration.py`): `shelf --import-legacy [library.sqlite3]`
   reads the earlier prototype's catalog through a read-only copy (default `%LOCALAPPDATA%\ShelfVisual\library.sqlite3`) and writes
   nothing to it. The whole import is one transaction keyed by database and card id, so an interrupted run changes nothing and a repeat

@@ -6,7 +6,10 @@ from PySide6.QtGui import QFocusEvent, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPlainTextEdit,
                                QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
+from .. import visuals
 from ..compose import CardView, humanize
+from ..theme import DARK
+from .overview import Overview
 
 MEMBER_PAGE = 100
 
@@ -73,6 +76,8 @@ class Inspector(QScrollArea):
         self.placeholder.setWordWrap(True)
         self.placeholder.setObjectName("muted")
         col.addWidget(self.placeholder)
+        self.overview = Overview()  # shown, with the placeholder, until a card is selected
+        col.addWidget(self.overview)
 
         self.panel = QWidget()
         col.addWidget(self.panel)
@@ -116,6 +121,13 @@ class Inspector(QScrollArea):
         inner.addWidget(self.purpose_why)
         self.claims = _muted()
         inner.addWidget(self.claims)
+
+        inner.addWidget(_heading("Why you might have it"))
+        self.why = _muted()
+        inner.addWidget(self.why)
+        inner.addWidget(_heading("How you could use it"))
+        self.how = _muted()
+        inner.addWidget(self.how)
 
         inner.addWidget(_heading("Why I saved it"))
         self.note = NoteEdit()
@@ -228,12 +240,22 @@ class Inspector(QScrollArea):
         self._view = None
         self.panel.hide()
         self.placeholder.show()
+        self.overview.show()
+
+    def set_overview(self, data: visuals.Overview | None) -> None:
+        self.overview.set_data(data)
+
+    def set_guidance(self, why: tuple[str, ...], how: tuple[str, ...]) -> None:
+        """Plain-words lines from `visuals.guidance`: why the card may be here and how it could be used."""
+        self.why.setText("\n".join(f"• {line}" for line in why))
+        self.how.setText("\n".join(f"• {line}" for line in how))
 
     def set_card(self, view: CardView, pixmap: QPixmap, members: list[tuple[str, str, int]], total_members: int,
                  offset: int = 0) -> None:
         self._loading = True
         self._view = view
         self.placeholder.hide()
+        self.overview.hide()
         self.panel.show()
         self._pixmap = pixmap
         self._fit_cover()
@@ -245,6 +267,7 @@ class Inspector(QScrollArea):
         self.title_auto.setVisible(view.title_is_owner)
         self.title_why.setText(view.title_why)
         self.kind.setText(f"{view.kind_label} · {humanize(view.size)}")
+        self.kind.setStyleSheet(f"color: {getattr(DARK, visuals.family_of(view.kind).token)};")  # the family colour of its tile
         self.purpose.setText(view.purpose or "Unknown. Nothing in this item says what it is for.")
         self.purpose_why.setText(view.purpose_why or "")
         self.purpose_why.setVisible(bool(view.purpose_why))
