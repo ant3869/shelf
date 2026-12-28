@@ -6,6 +6,17 @@ every release upgrades older catalogs in place when they are opened.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+### Added
+- Shelf brand: the logo now sits beside the title in the left rail, and the Shelf icon is used for the window, the taskbar and the tray.
+- The version ("Shelf v0.3.0") is shown at the bottom left of the window.
+- Logo banner at the top of the README.
+
+### Changed
+- The tray icon is the Shelf icon instead of a drawn placeholder.
+- On Windows, Shelf declares its own application identity so the taskbar shows its icon rather than Python's.
+
 ## [0.2.0] - 2026-12-28
 
 Foundation release: the first recognition demo becomes a catalog that is safe to point at real folders. Catalog schema 1 → 6.
@@ -55,6 +66,7 @@ First recognition demo (plan tickets A1–A6).
 - A synthetic demo collection, a recorded build environment (`docs/environment.md`, `requirements.lock`), and the recognition trial
   procedure (`docs/recognition.md`).
 
-[Unreleased]: https://github.com/ant3869/shelf/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ant3869/shelf/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ant3869/shelf/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ant3869/shelf/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ant3869/shelf/releases/tag/v0.1.0

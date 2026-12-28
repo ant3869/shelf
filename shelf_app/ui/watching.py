@@ -6,11 +6,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QCoreApplication, QObject, QTimer
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
-from ..theme import DARK
 from ..watch import WatchManager
+from .style import app_icon
 
 if TYPE_CHECKING:
     from .window import MainWindow
@@ -21,21 +21,7 @@ TRAY_SETTING = "keep_watching_in_tray"
 
 
 def tray_icon() -> QIcon:
-    """A plain rounded square in the theme's blue; drawn here so no image file is needed."""
-    pixmap = QPixmap(32, 32)
-    pixmap.fill(QColor(0, 0, 0, 0))
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setBrush(QColor(DARK.blue_500))
-    painter.setPen(QColor(DARK.blue))
-    painter.drawRoundedRect(3, 3, 26, 26, 6, 6)
-    painter.setBrush(QColor(DARK.text))
-    painter.setPen(QColor(0, 0, 0, 0))
-    painter.drawRoundedRect(9, 10, 14, 3, 1, 1)
-    painter.drawRoundedRect(9, 16, 14, 3, 1, 1)
-    painter.drawRoundedRect(9, 22, 9, 3, 1, 1)
-    painter.end()
-    return QIcon(pixmap)
+    return app_icon()
 
 
 class WatchController(QObject):

@@ -136,3 +136,12 @@ def test_closing_the_window_stops_every_watcher(window):
 
 def test_the_tray_icon_draws(qapp):
     assert not watching.tray_icon().isNull()
+
+
+def test_the_window_shows_the_brand_and_its_version(window):
+    import shelf_app
+
+    assert not window.windowIcon().isNull()
+    assert window.version_label.text() == f"Shelf v{shelf_app.__version__}"
+    assert window.version_label.parent() is window.rail  # bottom of the left rail
+    assert window.rail.layout().itemAt(window.rail.layout().count() - 1).widget() is window.version_label

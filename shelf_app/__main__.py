@@ -25,12 +25,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     from PySide6.QtWidgets import QApplication
+    from .ui.style import app_icon
     from .ui.window import MainWindow
 
     logging.basicConfig(level=logging.WARNING)
     catalog = args.catalog or default_catalog_dir()
     store = Store.open(catalog / "catalog.sqlite3")
+    if sys.platform == "win32":  # without its own id the taskbar groups Shelf under python.exe and shows Python's icon
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Shelf.App")
     app = QApplication.instance() or QApplication(sys.argv[:1])
+    app.setWindowIcon(app_icon())
     window = MainWindow(store)
 
     folders = list(args.add)

@@ -47,7 +47,7 @@ version = {attr = "shelf_app.__version__"}
 include = ["shelf_app*"]
 
 [tool.setuptools.package-data]
-shelf_app = ["migrations/*.sql", "assets/*.svg", "assets/fonts/*"]
+shelf_app = ["migrations/*.sql", "assets/*.svg", "assets/*.png", "assets/*.ico", "assets/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

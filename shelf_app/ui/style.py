@@ -4,13 +4,18 @@ from __future__ import annotations
 from importlib import resources
 from pathlib import Path
 
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPalette
 
 from ..theme import (MONO_STACK, RADIUS, RADIUS_LG, RADIUS_SM, RADIUS_XL, SANS_STACK, TEXT_BADGE, TEXT_SM, TEXT_XS,
                      TEXT_XXS, Palette, mix)
 
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+_CHECK = str(ASSETS / "check.svg").replace("\\", "/")
 
-_CHECK = str(Path(__file__).resolve().parent.parent / "assets" / "check.svg").replace("\\", "/")
+
+def app_icon() -> QIcon:
+    """The Shelf brand icon (multi-size .ico: window, taskbar, tray)."""
+    return QIcon(str(ASSETS / "shelf.ico"))
 
 
 def install_bundled_fonts() -> int:

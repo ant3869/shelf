@@ -1,6 +1,8 @@
-# Shelf
+<p align="center">
+  <img src="docs/assets/shelf-logo.png" alt="Shelf: a visual library for the things you make and the things you find." width="720">
+</p>
 
-A visual library for the things you make and the things you find. Shelf is a Windows gallery that points at your own folders
+Shelf is a Windows gallery that points at your own folders
 and shows each script, PowerShell example, Photoshop file, ZIP, assorted folder and project as a card with a cover **and the
 reason for it**. It only ever reads: nothing is moved, edited or deleted, and your own titles, notes and collections are
 never overwritten by a scan.

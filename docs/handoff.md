@@ -1,4 +1,4 @@
-# Handoff: what is built and how it was verified (version 0.2.0; plan tickets A1–A6 and B1–B6)
+# Handoff: what is built and how it was verified (version 0.3.0; plan tickets A1–A6 and B1–B6)
 
 ## Run
 ```powershell

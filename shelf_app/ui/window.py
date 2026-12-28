@@ -12,12 +12,12 @@ from typing import Callable
 
 from PIL import Image
 from PySide6.QtCore import QBuffer, QIODevice, QThread, QTimer, Qt, Signal
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
                                QSplitter, QVBoxLayout, QWidget)
 
-from .. import compose, grouping, privacy, query, scan
+from .. import __version__, compose, grouping, privacy, query, scan
 from ..jobs import LocalRunner, Runner, WorkerRunner
 from ..model import ReaderError
 from ..policy import DEFAULT_LIMITS, Limits
@@ -26,7 +26,7 @@ from ..store import LINKED, Store
 from .gallery import CardModel, GalleryView
 from .inspector import MEMBER_PAGE, Inspector
 from .sources import SourcesPanel
-from .style import fonts, install_bundled_fonts, qpalette, stylesheet
+from .style import ASSETS, app_icon, fonts, install_bundled_fonts, qpalette, stylesheet
 from .watching import WatchController
 from ..theme import DARK
 
@@ -123,6 +123,7 @@ class MainWindow(QMainWindow):
         self._seen: set[str] = set()
         self.modal_dialogs = True  # tests and screenshots switch this off
         self.setWindowTitle("Shelf")
+        self.setWindowIcon(app_icon())
         self.resize(1360, 820)
         install_bundled_fonts()
         sans, mono = fonts()  # Outfit and JetBrains Mono when installed, else the kit's documented fallbacks
@@ -183,9 +184,15 @@ class MainWindow(QMainWindow):
         self.rail.setFixedWidth(232)
         col = QVBoxLayout(self.rail)
         col.setContentsMargins(12, 12, 12, 12)
+        brand = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(QPixmap(str(ASSETS / "shelf-64.png")).scaled(32, 32, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        logo.setAccessibleName("Shelf logo")
         title = QLabel("Shelf")
         title.setObjectName("appTitle")
-        col.addWidget(title)
+        brand.addWidget(logo)
+        brand.addWidget(title, 1)
+        col.addLayout(brand)
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
         self.nav.setAccessibleName("Sections and collections")
@@ -231,6 +238,10 @@ class MainWindow(QMainWindow):
         col.addWidget(self.search)
         col.addStretch(1)
         col.addWidget(self.sources)
+        self.version_label = QLabel(f"Shelf v{__version__}")
+        self.version_label.setObjectName("muted")
+        self.version_label.setAccessibleName("Shelf version")
+        col.addWidget(self.version_label)
 
     def _nav_key(self) -> str:
         item = self.nav.currentItem()
