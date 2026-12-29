@@ -18,9 +18,9 @@ import logging
 import os
 import shutil
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
-from typing import Iterable, Sequence
+from collections.abc import Iterable, Sequence
 
 from .jobs import Runner
 from .model import Evidence, Outcome
@@ -37,7 +37,7 @@ REPLACED = "#replaced-"  # what detach_file appends to a path it frees
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def clean_rel(text: str) -> str | None:

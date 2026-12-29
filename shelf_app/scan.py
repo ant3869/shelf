@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from threading import Event
-from typing import Iterator
+from collections.abc import Iterator
 
 from . import readers
 from .grouping import SCRIPT_KINDS, folder_shape, refresh_relations

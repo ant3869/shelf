@@ -54,6 +54,7 @@ class Inspector(QScrollArea):
     link_requested = Signal(str)
     split_requested = Signal(str, bool)  # card id, split (False returns it to its group)
     relink_requested = Signal(str)
+    folder_requested = Signal(str)  # a folder path relative to the scanned root
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -128,6 +129,11 @@ class Inspector(QScrollArea):
         inner.addWidget(_heading("How you could use it"))
         self.how = _muted()
         inner.addWidget(self.how)
+        self._folder = ""
+        self.folder_button = QPushButton()
+        self.folder_button.setToolTip("Filter the gallery to this folder, support files and grouped items included.")
+        self.folder_button.clicked.connect(lambda: self._folder and self.folder_requested.emit(self._folder))
+        inner.addWidget(self.folder_button)
 
         inner.addWidget(_heading("Why I saved it"))
         self.note = NoteEdit()
@@ -245,10 +251,14 @@ class Inspector(QScrollArea):
     def set_overview(self, data: visuals.Overview | None) -> None:
         self.overview.set_data(data)
 
-    def set_guidance(self, why: tuple[str, ...], how: tuple[str, ...]) -> None:
-        """Plain-words lines from `visuals.guidance`: why the card may be here and how it could be used."""
+    def set_guidance(self, why: tuple[str, ...], how: tuple[str, ...], folder: str = "") -> None:
+        """Plain-words lines from `visuals.guidance`: why the card may be here and how it could be used. `folder` is the
+        relative path of the folder it probably belongs to; when given, a button shows everything in it."""
         self.why.setText("\n".join(f"• {line}" for line in why))
         self.how.setText("\n".join(f"• {line}" for line in how))
+        self._folder = folder
+        self.folder_button.setVisible(bool(folder))
+        self.folder_button.setText(f"Show everything in “{folder.rpartition('/')[2]}”")
 
     def set_card(self, view: CardView, pixmap: QPixmap, members: list[tuple[str, str, int]], total_members: int,
                  offset: int = 0) -> None:
@@ -352,7 +362,7 @@ class Inspector(QScrollArea):
         if offset == 0:
             self.members.clear()
         self._member_offset = offset + len(members)
-        for rel, role, size in members:
+        for rel, _role, size in members:
             self.members.addItem(f"{rel}  ·  {humanize(size)}")
         visible = total > 0
         self.members_heading.setVisible(visible)

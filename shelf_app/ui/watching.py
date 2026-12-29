@@ -25,7 +25,7 @@ def tray_icon() -> QIcon:
 
 
 class WatchController(QObject):
-    def __init__(self, window: "MainWindow", manager: WatchManager | None = None) -> None:
+    def __init__(self, window: MainWindow, manager: WatchManager | None = None) -> None:
         super().__init__(window)
         self.window, self.manager = window, manager or WatchManager()
         self.quitting = False

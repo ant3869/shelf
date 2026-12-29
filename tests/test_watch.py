@@ -3,7 +3,7 @@ with fake clocks and synthetic folders, and the repaired catalog is compared wit
 from __future__ import annotations
 
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from threading import Event
 
@@ -65,7 +65,7 @@ def clean_inventory(tmp_path: Path, root: Path) -> set[tuple[str, str, int]]:
 
 
 def later(seconds: int = 61) -> datetime:
-    return datetime.now(timezone.utc) + timedelta(seconds=seconds)
+    return datetime.now(UTC) + timedelta(seconds=seconds)
 
 
 # ----------------------------------------------------------------------------- the settler

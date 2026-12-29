@@ -1,7 +1,7 @@
 """The first-assignment journey: scan a trusted collection, recognise it, stop midway, resume, change nothing."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from threading import Event
 
 import pytest
@@ -94,7 +94,7 @@ def test_removed_file_is_marked_missing_not_forgotten(scanned):
     (root / "Downloads" / "whatever.py").unlink()
     scan.ingest(store, root_id, root)  # the first complete walk only notes it
     assert card_of(store, "Downloads/whatever.py").status == "present"
-    report = scan.ingest(store, root_id, root, now=datetime.now(timezone.utc) + timedelta(seconds=61))
+    report = scan.ingest(store, root_id, root, now=datetime.now(UTC) + timedelta(seconds=61))
     gone = card_of(store, "Downloads/whatever.py")
     assert report.missing == 1 and gone.status == "missing"
     assert gone.annotation.note == "keep me"

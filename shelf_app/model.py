@@ -45,7 +45,7 @@ def _scalar_leaf(value: Any) -> Any:
     return _text(value, 300)
 
 
-def _wire_cover(data: dict[str, Any]) -> "Cover | None":
+def _wire_cover(data: dict[str, Any]) -> Cover | None:
     """A cover must be a real, modestly sized PNG: the UI process will decode it."""
     if not data["cover"]:
         return None
@@ -114,7 +114,7 @@ class Evidence:
                 "cover_source": cover.source if cover else None, "cover_label": cover.label if cover else None}
 
     @classmethod
-    def from_wire(cls, data: dict[str, Any]) -> "Evidence":
+    def from_wire(cls, data: dict[str, Any]) -> Evidence:
         """Rebuild what `to_wire` sent, checking every field: the worker reads hostile files, so its reply is untrusted.
 
         Raises ValueError on anything malformed, oversized or of the wrong type; the caller treats that as a failed reader.
@@ -142,7 +142,7 @@ class Evidence:
                    tuple(_text(w, WIRE_TEXT_MAX) for w in warnings))
 
     @classmethod
-    def from_json(cls, reader: str, outcome: str, text: str, cover: Cover | None = None) -> "Evidence":
+    def from_json(cls, reader: str, outcome: str, text: str, cover: Cover | None = None) -> Evidence:
         data = json.loads(text)
         return cls(reader, outcome, tuple(Claim(**c) for c in data["claims"]), cover,
                    data["facts"], tuple(data["warnings"]))

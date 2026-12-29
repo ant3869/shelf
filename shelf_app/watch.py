@@ -18,7 +18,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Event
-from typing import Callable
+from collections.abc import Callable
 
 from .policy import (MISSING_CONFIRM_SECONDS, WATCH_COALESCE_SECONDS, WATCH_FULL_CHECK_SECONDS, WATCH_QUEUE_MAX,
                      WATCH_RETRY_SECONDS, WATCH_SAMPLE_FILES, WATCH_SLEEP_GAP_SECONDS, WATCH_STABLE_GAP_SECONDS,

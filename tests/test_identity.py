@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from importlib import resources
 
 import pytest
@@ -27,7 +27,7 @@ def _rescan(store, root_id, root):
 def _rescan_until_missing(store, root_id, root):
     """A file is marked missing only by a second complete walk a minute after the first."""
     _rescan(store, root_id, root)
-    return scan.ingest(store, root_id, root, now=datetime.now(timezone.utc) + timedelta(seconds=61))
+    return scan.ingest(store, root_id, root, now=datetime.now(UTC) + timedelta(seconds=61))
 
 
 def _detached_notes(store):

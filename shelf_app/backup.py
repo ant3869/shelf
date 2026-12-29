@@ -11,7 +11,7 @@ import json
 import os
 import shutil
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from hashlib import sha256
 from pathlib import Path
 
@@ -56,7 +56,7 @@ def _counts(conn: sqlite3.Connection) -> tuple[int, int, int]:
 def make(store: Store, folder: Path, now: datetime | None = None) -> Path:
     """Back up the open catalog into `folder`. Returns the backup file; its manifest is beside it."""
     folder.mkdir(parents=True, exist_ok=True)
-    moment = now or datetime.now(timezone.utc)
+    moment = now or datetime.now(UTC)
     final = folder / f"catalog-{moment.strftime(STAMP)}.sqlite3"
     partial = final.with_name(final.name + ".part")
     target = sqlite3.connect(partial)
@@ -122,7 +122,7 @@ def rotate(folder: Path, keep: int = KEEP) -> list[Path]:
 
 def daily(store: Store, folder: Path, keep: int = KEEP, now: datetime | None = None) -> Path | None:
     """Make today's backup unless there already is one, then trim old ones. Returns the new backup, or None."""
-    moment = now or datetime.now(timezone.utc)
+    moment = now or datetime.now(UTC)
     if any(p.name.startswith(f"catalog-{moment.strftime('%Y%m%d')}-") for p in backups(folder)):
         return None
     made = make(store, folder, moment)

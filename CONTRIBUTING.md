@@ -24,6 +24,7 @@ py -3.13 -m venv .venv
 ## Check your change
 
 ```powershell
+.\.venv\Scripts\python.exe -m ruff check shelf_app tests tools checks   # lint (pip install -e ".[lint]"); CI runs it too
 .\.venv\Scripts\python.exe -m pytest                       # the whole suite, headless
 .\.venv\Scripts\python.exe -B checks\check_baseline.py     # the frozen reference: Ran 9 tests, OK
 .\.venv\Scripts\python.exe -m pytest --cov=shelf_app       # coverage; keep it at or above 80%

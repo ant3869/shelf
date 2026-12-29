@@ -7,7 +7,7 @@ import io
 import json
 import shutil
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 import pytest
 from PIL import Image
@@ -249,7 +249,7 @@ def test_a_damaged_or_unlabelled_backup_is_refused(scanned, tmp_path):
 
 def test_only_the_newest_seven_daily_backups_are_kept_and_one_is_made_per_day(scanned, tmp_path):
     store, folder = scanned[0], tmp_path / "bk"
-    start = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
+    start = datetime(2026, 12, 1, 9, tzinfo=UTC)
     for day in range(10):
         backup.make(store, folder, start + timedelta(days=day))
     assert len(backup.rotate(folder)) == 3

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
 from pathlib import PurePosixPath
 
 from .compose import CardView
@@ -171,6 +172,7 @@ def overview(views: list[CardView], now: float, limit: int = 5) -> Overview:
 class Guidance:
     why: tuple[str, ...]
     how: tuple[str, ...]
+    folder: str = ""  # the folder this card is probably part of, so the window can show everything in it
 
 
 def _after_colon(text: str) -> str:
@@ -181,14 +183,97 @@ def _claim(view: CardView, field: str) -> str | None:
     return next((c.text for c in view.claims if c.field == field), None)
 
 
+# Folder names that say what a file is part of: (name starts with, what it is, role). Role "installed": its contents belong to a
+# program or library, not to you; "addons": a folder where add-ons for some program are kept. Guesses, and worded as guesses.
+_ECOSYSTEMS = (
+    ("comfyui", "ComfyUI, an image-generation tool", ""),
+    ("custom_nodes", "where ComfyUI keeps its add-ons (custom nodes)", "addons"),
+    ("stable-diffusion", "Stable Diffusion, an image-generation tool", ""),
+    ("site-packages", "where Python keeps installed libraries", "installed"),
+    ("node_modules", "where Node keeps installed libraries", "installed"),
+    ("venv", "a Python virtual environment, made by a tool", "installed"),
+    (".venv", "a Python virtual environment, made by a tool", "installed"),
+    (".git", "git's own bookkeeping", "installed"),
+    ("arduino", "Arduino, the microcontroller tool", ""),
+    ("blender", "Blender, the 3D tool", ""),
+    ("obsidian", "Obsidian, the notes app", ""),
+    ("minecraft", "Minecraft", ""),
+    ("unity", "Unity, the game engine", ""),
+    ("godot", "Godot, the game engine", ""),
+    ("plugins", "a folder of add-ons for some program", "addons"),
+    ("extensions", "a folder of add-ons for some program", "addons"),
+)
+# Files that only make sense with the folder around them, and what each does.
+_SUPPORT_NOTES = {"__init__.py": "only marks its folder as a Python package", "conftest.py": "holds shared test setup",
+                  "setup.py": "holds packaging instructions", "_version.py": "records a version number",
+                  ".psd1": "is a PowerShell module's settings"}
+
+
+def _ecosystems(dirs: tuple[str, ...]) -> list[tuple[int, str, str, str]]:
+    """(index, folder name, what it is, role) for each folder on the path that looks like a known tool or add-on folder."""
+    found = []
+    for i, name in enumerate(dirs):
+        key = name.casefold()
+        match = next(((what, role) for prefix, what, role in _ECOSYSTEMS if key.startswith(prefix)), None)
+        if match:
+            found.append((i, name, *match))
+    return found
+
+
+def _folder(dirs: tuple[str, ...], found: list[tuple[int, str, str, str]]) -> str:
+    """The path of the thing this file is probably part of: the folder just inside the first add-on or installed folder,
+    else its own folder. Relative to the scanned root, '/'-separated, and empty when the file sits directly in the root."""
+    marked = next((i for i, _n, _w, role in found if role), None)
+    end = marked + 2 if marked is not None and marked + 1 < len(dirs) else len(dirs)
+    return "/".join(dirs[:end])
+
+
+def _container(dirs: tuple[str, ...], found: list[tuple[int, str, str, str]]) -> str:
+    """Just the name of that folder."""
+    return _folder(dirs, found).rpartition("/")[2]
+
+
+@lru_cache(maxsize=8192)
+def _support(rel_path: str, kind: str) -> str:
+    path = PurePosixPath(rel_path)
+    note = _SUPPORT_NOTES.get(path.name.casefold()) or _SUPPORT_NOTES.get(path.suffix.casefold(), "")
+    if not note and kind in ("python", "powershell") and any(f[3] == "installed" for f in _ecosystems(path.parent.parts)):
+        note = "belongs to a program or library that was installed"
+    return note
+
+
+def support_reason(view: CardView) -> str:
+    """Why this card is a support file (empty when it is not): it makes little sense without the folder around it.
+    A card the owner has saved, noted, or marked is never treated as one."""
+    if view.saved or view.work_state or view.note:
+        return ""
+    return _support(view.rel_path, view.kind)
+
+
 def _why(view: CardView, now: float, siblings: int, linked: int) -> list[str]:
-    parent = PurePosixPath(view.rel_path).parent.name
+    path = PurePosixPath(view.rel_path)
+    dirs = path.parent.parts
+    parent = dirs[-1] if dirs else ""
+    found = _ecosystems(dirs)
+    container = _container(dirs, found)
     lines = []
     if parent:
         near = f", beside {siblings} other thing{'s' if siblings != 1 else ''}" if siblings else ""
         lines.append(f"It lives in “{parent}”{near}.")
         if "download" in parent.casefold():
             lines.append("That is a Downloads folder, so it probably came from somewhere else.")
+    guessed = bool(found)
+    for _i, name, what, _role in found:
+        lines.append(f"“{name}” is {what}.")
+    roles = {role for *_, role in found}
+    if "addons" in roles and container:
+        lines.append(f"So it is probably part of an add-on you installed: “{container}”.")
+    if "installed" in roles:
+        lines.append("So it is probably part of something installed, not something you made.")
+    if note := _SUPPORT_NOTES.get(path.name.casefold()) or _SUPPORT_NOTES.get(path.suffix.casefold()):
+        lines.append(f"{path.name} {note}, so it is a support file: you probably wanted "
+                     f"{f'“{container}”' if container else 'the folder around it'} as a whole, not this one file.")
+        guessed = True
     if view.touched is not None:
         lines.append(f"Last changed {age_text(view.touched, now)} ({datetime.fromtimestamp(view.touched):%b %Y}).")
     if view.saved:
@@ -198,7 +283,8 @@ def _why(view: CardView, now: float, siblings: int, linked: int) -> list[str]:
     if linked:
         lines.append(f"You linked it to {linked} other card{'s' if linked != 1 else ''}.")
     if not (view.note or view.saved or linked):
-        lines.append("Shelf cannot tell why you kept it. A line in “Why I saved it” would answer that next time.")
+        lines.append("Shelf is guessing from the folders. A line in “Why I saved it” would settle it." if guessed else
+                     "Shelf cannot tell why you kept it. A line in “Why I saved it” would answer that next time.")
     return lines
 
 
@@ -215,6 +301,11 @@ def _how(view: CardView) -> list[str]:
     name, facts = PurePosixPath(view.rel_path).name, view.facts
     if view.status == "missing":
         return ["The original is missing. Reconnect the drive or use Reuse notes on its replacement."]
+    if note := support_reason(view):
+        dirs = PurePosixPath(view.rel_path).parent.parts
+        whole = _container(dirs, _ecosystems(dirs))
+        return [f"On its own it does little: {name} {note}.",
+                f"Use “{whole}” as a whole, or leave it alone." if whole else "Use the folder around it as a whole."]
     if view.kind == "python":
         return _script_how(view, f'To run it: python "{name}"')
     if view.kind == "powershell":
@@ -247,4 +338,5 @@ def _how(view: CardView) -> list[str]:
 
 
 def guidance(view: CardView, now: float, siblings: int = 0, linked: int = 0) -> Guidance:
-    return Guidance(tuple(_why(view, now, siblings, linked)), tuple(_how(view)))
+    dirs = PurePosixPath(view.rel_path).parent.parts
+    return Guidance(tuple(_why(view, now, siblings, linked)), tuple(_how(view)), _folder(dirs, _ecosystems(dirs)))

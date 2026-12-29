@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 
 class PrivacyDialog(QDialog):
-    def __init__(self, window: "MainWindow", root_id: str) -> None:
+    def __init__(self, window: MainWindow, root_id: str) -> None:
         super().__init__(window)
         self.window_, self.root_id = window, root_id
         self.setWindowTitle("Privacy")
