@@ -4,6 +4,7 @@
 
 ## How I checked it
 
+- [ ] `python -m ruff check shelf_app tests tools checks` is clean
 - [ ] `python -m pytest` passes
 - [ ] `python -B checks/check_baseline.py` still says `Ran 9 tests, OK`
 - [ ] New behavior has a test (a bug fix has a test that failed before)

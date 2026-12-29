@@ -117,6 +117,68 @@ def test_each_kind_gets_a_how_built_from_what_was_read(scanned):
     assert "9 loose scripts" in how["Experiments/Weekend scripts"][0]
 
 
+def test_the_folders_around_a_file_say_what_it_is_part_of(scanned):
+    base = replace(view_of(scanned[0], "Downloads/whatever.py"), touched=None)
+    node = replace(base, rel_path="ComfyUI/custom_nodes/Comfy_Nodes/__init__.py")
+    why, how = visuals.guidance(node, NOW, siblings=4).why, visuals.guidance(node, NOW).how
+    assert "“ComfyUI” is ComfyUI, an image-generation tool." in why
+    assert any("“custom_nodes” is where ComfyUI keeps its add-ons" in line for line in why)
+    assert "So it is probably part of an add-on you installed: “Comfy_Nodes”." in why
+    assert any(line.startswith("__init__.py only marks its folder") and "“Comfy_Nodes” as a whole" in line for line in why)
+    assert why[-1].startswith("Shelf is guessing from the folders")
+    assert how[0].startswith("On its own it does little") and "Use “Comfy_Nodes” as a whole" in how[1]
+    assert visuals.guidance(node, NOW).folder == "ComfyUI/custom_nodes/Comfy_Nodes"
+    assert visuals.guidance(replace(base, rel_path="a/b/c/tool.py"), NOW).folder == "a/b/c"
+    assert visuals.guidance(replace(base, rel_path="tool.py"), NOW).folder == ""
+    lib = replace(base, rel_path="proj/.venv/Lib/site-packages/requests/api.py")
+    assert visuals.support_reason(lib) and "something installed, not something you made" in " ".join(visuals.guidance(lib, NOW).why)
+    assert visuals.support_reason(replace(base, rel_path="tools/psmod/Admin.psd1", kind="powershell"))
+
+
+def test_install_markers_match_whole_folder_names_only(scanned):
+    base = view_of(scanned[0], "Downloads/whatever.py")
+    for rel in (".github/scripts/check.py", "venv-tools/run.py", "my.gitignore/x.py", "node_modules_notes/a.py"):
+        assert visuals.support_reason(replace(base, rel_path=rel)) == "", rel
+    for rel in (".git/hooks/pre.py", "p/.venv/x.py", "p/node_modules/a/b.py", "p/venv/x.py", "p/site-packages/y/z.py"):
+        assert visuals.support_reason(replace(base, rel_path=rel)), rel
+    assert any("ComfyUI_windows_portable" in line for line in
+               visuals.guidance(replace(base, rel_path="ComfyUI_windows_portable/x.py"), NOW).why)  # tool names may be a prefix
+
+
+def test_the_folder_filter_matches_the_folder_and_what_is_under_it_not_look_alikes(scanned):
+    base = view_of(scanned[0], "Downloads/whatever.py")
+    root = base.abs_path.parents[1]
+    names = ("tools/a.py", "tools/sub/b.py", "tools-backup/c.py", "notes/tools.py")
+    views = [replace(base, id=n, rel_path=n, abs_path=root / n) for n in names]
+    other_root = replace(base, id="other", rel_path="tools/d.py", abs_path=root.parent / "elsewhere" / "tools" / "d.py")
+    chosen = visuals.folder_path(views[0], "tools")
+    assert chosen == root / "tools"
+    got = {v.id for v in query.select([*views, other_root], query.Filter(folder=chosen), NOW)}
+    assert got == {"tools/a.py", "tools/sub/b.py"}
+
+
+def test_a_real_script_is_not_a_support_file_and_your_own_marks_are_never_overridden(scanned):
+    base = view_of(scanned[0], "Downloads/whatever.py")
+    assert visuals.support_reason(base) == ""
+    plain = replace(base, rel_path="ComfyUI/custom_nodes/Comfy_Nodes/nodes.py")
+    assert visuals.support_reason(plain) == ""  # an add-on's own code is not a support file, only a hint about where it came from
+    init = replace(base, rel_path="pkg/__init__.py")
+    assert visuals.support_reason(init)
+    for mark in ({"saved": True}, {"work_state": "in_progress"}, {"note": "I wrote this"}):
+        assert visuals.support_reason(replace(init, **mark)) == ""
+
+
+def test_hide_support_files_filters_them_in_the_library_only(scanned):
+    base = view_of(scanned[0], "Downloads/whatever.py")
+    init = replace(base, id="x1", rel_path="pkg/__init__.py")
+    kept = replace(base, id="x2", rel_path="pkg/sub/__init__.py", saved=True)
+    views = [base, init, kept]
+    ids = lambda **kw: {v.id for v in query.select(views, query.Filter(**kw), NOW)}  # noqa: E731
+    assert ids() == {base.id, "x1", "x2"}
+    assert ids(hide_support=True) == {base.id, "x2"}
+    assert ids(section="saved", hide_support=True) == {"x2"}
+
+
 def test_guidance_admits_it_cannot_tell_why_and_uses_only_what_the_owner_did(scanned):
     view = replace(view_of(scanned[0], "Downloads/whatever.py"), touched=None)
     assert any("cannot tell why you kept it" in line for line in visuals.guidance(view, NOW).why)

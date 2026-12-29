@@ -6,6 +6,30 @@ every release upgrades older catalogs in place when they are opened.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+### Added
+- **Show everything in this folder**: the inspector has a button that filters the gallery to the folder a card probably belongs to
+  (the add-on folder for a `custom_nodes` file), with support files and grouped items included, so one file is seen with what is around it.
+  It matches the real folder and what is under it (not look-alike names), and a "Folder: …" chip in the rail clears it.
+- The status bar says how many support files are hidden ("60 of 88 cards · 12 support files hidden").
+- **Lint**: ruff runs in CI and is a `lint` extra (`pip install -e ".[test,lint]"`).
+- **Smarter "Why you might have it"**: it now reads the folders a file sits in. A file in `ComfyUI/custom_nodes/<add-on>/` says it is
+  probably part of a ComfyUI add-on you installed, and names the add-on. Known tool and add-on folders (ComfyUI, Stable Diffusion,
+  Arduino, Blender, Obsidian, Unity, Godot, installed libraries and more) are recognised, and every line is worded as a guess.
+- **Support files**: `__init__.py`, `setup.py`, `conftest.py`, PowerShell module settings and anything inside installed libraries are
+  recognised as files that make little sense alone. The inspector says so and points at the whole add-on or folder instead.
+- **Hide support files** (on by default): these files leave the library and the overview, so the one-file noise stops hiding real
+  things. Untick it to see them. A card you saved, noted or marked is never hidden.
+
+### Changed
+- The main window's helpers (scan thread, Explorer reveal, evidence text) moved to `shelf_app/ui/helpers.py`, which brings
+  `ui/window.py` back under 800 lines. No behavior change.
+- Dead imports, an undefined name in a type hint (`Callable` in `readers/__init__.py`) and similar lint findings were cleaned up.
+
+### Performance
+- Measured on about 22,000 cards: filtering takes about 100 ms, the overview about 30 ms, and the why/how text under 1 ms.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added
@@ -93,7 +117,8 @@ First recognition demo (plan tickets A1–A6).
 - A synthetic demo collection, a recorded build environment (`docs/environment.md`, `requirements.lock`), and the recognition trial
   procedure (`docs/recognition.md`).
 
-[Unreleased]: https://github.com/ant3869/shelf/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/ant3869/shelf/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/ant3869/shelf/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ant3869/shelf/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ant3869/shelf/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ant3869/shelf/compare/v0.2.0...v0.3.0

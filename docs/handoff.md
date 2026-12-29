@@ -54,7 +54,16 @@ store write failures during a scan are now counted and stop files being marked m
   stated purpose, and many scripts have none, so the list can be short; the how line is a template (run line, options, start-with file)
   and is never checked by running anything; the tile and overview were checked on a copy of the real catalog by eye, not by users; there
   is no map or graph of related cards yet (the next step if this is not enough); the overview recounts the whole library on every refresh
-  (fine at 100 cards, unmeasured at tens of thousands, see C2).
+  (measured at about 22,000 cards by multiplying a copy of a real catalog: filter ~100 ms, overview ~30 ms; that is not a real scan of
+  that many files, see C2).
+- **Folder context and support files (0.6.0)** (`visuals.py`: `_ECOSYSTEMS`, `_SUPPORT_NOTES`, `support_reason`, `Guidance.folder`;
+  `query.Filter.hide_support`; the "Hide support files" box and "Show everything in this folder" button): the "why" text reads the
+  folders on the path (ComfyUI, `custom_nodes`, installed-library folders and a few more) and says what the file is probably part of.
+  Not done or not verified: the folder and file-name list is hard-coded and short, so most of the user's tools are not recognised;
+  only `__init__.py`, `setup.py`, `conftest.py`, `_version.py`, `.psd1` and files inside installed-library folders count as support
+  files, so an add-on's own code (`nodes.py`) still shows; there is no card for the add-on folder itself unless the scan made a project
+  card for it; the box is on by default and its state is not remembered between runs; the real `ComfyUI` case was only exercised with
+  synthetic paths.
 - **Import and recover (C1)** (`legacy.py`, `backup.py`, schema 7, `tests\test_migration.py`): `shelf --import-legacy [library.sqlite3]`
   reads the earlier prototype's catalog through a read-only copy (default `%LOCALAPPDATA%\ShelfVisual\library.sqlite3`) and writes
   nothing to it. The whole import is one transaction keyed by database and card id, so an interrupted run changes nothing and a repeat
@@ -131,4 +140,4 @@ store write failures during a scan are now counted and stop files being marked m
 - No legacy import or backup (C1), no measured performance (C2), no installer (C4). Filtering and paging are in memory.
 - Group summaries are drawn in the app process (they only combine already-read results). PowerShell parsing is partial for some valid syntax (shown as a warning).
 - Recognition trial (A7) is written down in `recognition.md` but **not run**; it needs a person and their own items.
-- Not checked: lint (ruff and black are not installed in the venv), type checking, any real drive.
+- Not checked: type checking (ruff lint runs in CI since 0.6.0; there is no formatter), any real drive.

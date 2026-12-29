@@ -3,29 +3,26 @@ from __future__ import annotations
 
 import io
 import logging
-import subprocess
-import sys
 import time
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
-from datetime import datetime, timezone
-from threading import Event
-from typing import Callable
+from datetime import datetime, UTC
+from collections.abc import Callable
 
-from PIL import Image
-from PySide6.QtCore import QBuffer, QIODevice, QThread, QTimer, Qt, Signal
+from PySide6.QtCore import QBuffer, QIODevice, QThread, QTimer, Qt
 from PySide6.QtGui import QGuiApplication, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
                                QSplitter, QVBoxLayout, QWidget)
 
 from .. import __version__, compose, grouping, privacy, query, scan, visuals
-from ..jobs import LocalRunner, Runner, WorkerRunner
 from ..model import ReaderError
 from ..policy import DEFAULT_LIMITS, Limits
 from ..readers import image as image_reader
 from ..store import LINKED, Store
 from .gallery import CardModel, GalleryView
+from .helpers import ScanThread, evidence_text, reveal_in_explorer  # noqa: F401 - re-exported for callers and tests
 from .inspector import MEMBER_PAGE, Inspector
 from .sources import SourcesPanel
 from .style import ASSETS, app_icon, fonts, install_bundled_fonts, qpalette, stylesheet
@@ -34,77 +31,6 @@ from ..theme import DARK
 
 log = logging.getLogger(__name__)
 REFRESH_DELAY_MS = 350
-CHANGES_FILES = ("rename", "delete", "write", "copy")
-
-def reveal_in_explorer(path: Path) -> None:
-    """Show the original in Explorer. Never launches it."""
-    if sys.platform == "win32":
-        subprocess.Popen(["explorer", f"/select,{path}"])
-    else:
-        subprocess.Popen(["xdg-open", str(path.parent)])
-
-
-class ScanThread(QThread):
-    """Reads the disk and builds entries. It never touches the catalog."""
-
-    entry = Signal(object)
-    finished_scan = Signal(object)
-
-    def __init__(self, root_id: str, root: Path, known: dict, limits: Limits, isolate: bool = True,
-                 scopes: tuple[str, ...] | None = None, rules: privacy.ScanRules | None = None) -> None:
-        super().__init__()
-        self.root_id, self.root, self.known, self.limits, self.scopes = root_id, root, known, limits, scopes
-        self.cancel = Event()
-        self.report = scan.ScanReport(rules=rules or privacy.ScanRules())  # the folder's privacy choices, read on the UI thread
-        # Untrusted files are read in a worker process with time and memory limits; tests may read in-process.
-        self.runner: Runner = WorkerRunner() if isolate else LocalRunner()
-
-    def stop(self) -> None:
-        """Ask the scan to end now, even if a reader is in the middle of a file."""
-        self.cancel.set()
-        self.runner.abort()
-
-    def run(self) -> None:
-        try:
-            walks = ([scan.scan(self.root, self.known, self.cancel, self.limits, self.report, self.runner)]
-                     if self.scopes is None else
-                     [scan.scan_scope(self.root, s, self.known, self.cancel, self.limits, self.report, self.runner)
-                      for s in self.scopes])
-            for walk in walks:
-                for item in walk:
-                    self.entry.emit(item)
-        except Exception:  # noqa: BLE001 - report it; never leave the UI waiting
-            log.exception("scan stopped unexpectedly")
-            self.report.errors.append("The scan stopped unexpectedly.")
-            self.report.complete = False
-        finally:
-            self.runner.close()
-        self.finished_scan.emit(self.report)
-
-
-def evidence_text(view: compose.CardView) -> str:
-    lines = [view.title, "", f"Reader: {view.reader or 'none yet'}    Result: {view.outcome}",
-             f"File revision: {view.file_revision}" + ("    (preview is being refreshed)" if view.cover_stale else ""),
-             f"Title: {view.title_why}", f"Cover: {view.cover_why}" + (f" [{view.cover_label}]" if view.cover_label else ""),
-             f"Original: {view.abs_path}", ""]
-    source: list[str] = []
-    if view.kind in ("python", "powershell") and view.abs_path.is_file():
-        try:
-            with view.abs_path.open("rb") as handle:
-                source = handle.read(DEFAULT_LIMITS.text_bytes).decode("utf-8", "replace").splitlines()
-        except OSError:
-            source = []
-    lines.append("What the reader found:" if view.claims else "The reader found no claims it can defend.")
-    for claim in view.claims:
-        place = f", line {claim.line}" if claim.line else ""
-        flag = "   <- can change files" if claim.field == "operation" and any(w in claim.text.lower() for w in CHANGES_FILES) else ""
-        lines.append(f"  [{claim.basis}{place}] {claim.text}{flag}")
-        if claim.line and 0 < claim.line <= len(source):
-            lines.append(f"      {claim.line:>4} | {source[claim.line - 1][:160]}")
-    if view.warnings:
-        lines += ["", "Limits and warnings:"] + [f"  {w}" for w in view.warnings]
-    return "\n".join(lines)
-
 
 class MainWindow(QMainWindow):
     def __init__(self, store: Store, *, reveal: Callable[[Path], None] = reveal_in_explorer,
@@ -113,7 +39,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.store, self.limits, self._reveal, self.isolate = store, limits, reveal, isolate
         self._pick_folder = pick_folder or self._dialog_pick_folder
-        self.flt = query.Filter()
+        self._folder: Path | None = None  # set by "Show everything in this folder"; cleared by the chip in the rail
+        self.flt = query.Filter(hide_support=True)  # matches the "Hide support files" box, which starts ticked
         self._views: list[compose.CardView] = []
         self._titles: dict[str, str] = {}
         self._undo: list[tuple[str, Callable[[], bool]]] = []  # this session's organizing changes, newest last
@@ -121,7 +48,7 @@ class MainWindow(QMainWindow):
         self._write_failures = 0
         self._queue: list[tuple[str, tuple[str, ...] | None]] = []  # (root id, top-level names, or None for everything)
         self._scopes: tuple[str, ...] | None = None  # what the running scan covers
-        self._scan_started = datetime.now(timezone.utc)
+        self._scan_started = datetime.now(UTC)
         self._seen: set[str] = set()
         self.modal_dialogs = True  # tests and screenshots switch this off
         self.setWindowTitle("Shelf")
@@ -167,6 +94,7 @@ class MainWindow(QMainWindow):
         self.inspector.link_requested.connect(lambda _id: self.link_cards())
         self.inspector.split_requested.connect(self.split_card)
         self.inspector.relink_requested.connect(lambda _id: self.relink_card())
+        self.inspector.folder_requested.connect(self.show_folder)
         self.inspector.overview.family_chosen.connect(lambda key: self._choose(self.kind_box, f"family:{key}"))
         self.inspector.overview.age_chosen.connect(lambda key: self._choose(self.age_box, key))
         self.inspector.overview.card_chosen.connect(self.open_from_overview)
@@ -246,11 +174,23 @@ class MainWindow(QMainWindow):
         self.individual = QCheckBox("Show individual items")
         self.individual.toggled.connect(self._filters_changed)
         col.addWidget(self.individual)
+        self.hide_support = QCheckBox("Hide support files")
+        self.hide_support.setToolTip("Files like __init__.py or installed libraries, which only make sense with the folder around them. "
+                                     "A card you saved, noted or marked is never hidden.")
+        self.hide_support.setChecked(True)
+        self.hide_support.toggled.connect(self._filters_changed)
+        col.addWidget(self.hide_support)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Filter (optional)")
         self.search.setAccessibleName("Filter text")
         self.search.textChanged.connect(self._filters_changed)
         col.addWidget(self.search)
+        self.folder_chip = QPushButton()
+        self.folder_chip.setAccessibleName("Showing one folder. Click to show everything again")
+        self.folder_chip.setToolTip("Only this folder is shown. Click to show everything again.")
+        self.folder_chip.clicked.connect(self.clear_folder)
+        self.folder_chip.hide()
+        col.addWidget(self.folder_chip)
         col.addStretch(1)
         col.addWidget(self.sources)
         self.version_label = QLabel(f"Shelf v{__version__}")
@@ -304,7 +244,10 @@ class MainWindow(QMainWindow):
         family = visuals.family(kind.partition(":")[2]) if kind.startswith("family:") else None
         kinds = frozenset(family.kinds) if family else frozenset({kind}) if kind else frozenset()
         self.flt = query.Filter(section, kinds, self.search.text(), self.individual.isChecked(), collection,
-                                self.age_box.currentData() or "")
+                                self.age_box.currentData() or "", self.hide_support.isChecked(), self._folder)
+        self.folder_chip.setVisible(self._folder is not None)
+        if self._folder is not None:
+            self.folder_chip.setText(f"Folder: {self._folder.name}  ✕")
         self.delete_collection_button.setEnabled(section == "collection")
         self.seen_all_button.setVisible(section == "inbox")
         self.refresh()
@@ -467,7 +410,7 @@ class MainWindow(QMainWindow):
         self._views = [compose.compose(c) for c in self.store.cards()]
         self._titles = {v.id: v.title for v in self._views}
         self._beside = Counter(v.abs_path.parent for v in self._views if not v.parent_id)  # cards per folder, for "beside N others"
-        self.inspector.set_overview(visuals.overview(query.select(self._views, query.Filter()), time.time()))
+        self.inspector.set_overview(visuals.overview(query.select(self._views, query.Filter(hide_support=True)), time.time()))
         self._rebuild_nav()
         visible = query.select(self._views, self.flt)
         roots = self.store.roots()
@@ -482,7 +425,8 @@ class MainWindow(QMainWindow):
             if row >= 0:
                 self.gallery.select_row(row, scroll=False)
         self._show_current()
-        self.count_label.setText(f"{len(visible)} of {len(self._views)} cards")
+        left_out = len(query.select(self._views, replace(self.flt, hide_support=False))) - len(visible) if self.flt.hide_support else 0
+        self.count_label.setText(f"{len(visible)} of {len(self._views)} cards" + (f" · {left_out} support file{'s' if left_out != 1 else ''} hidden" if left_out else ""))
         self.sources.set_roots([(r["id"], r["name"], r["last_scan"]) for r in roots],
                                {r["id"]: bool(r["watch"]) for r in roots})
         self.sources.set_busy(self._thread is not None)
@@ -503,7 +447,7 @@ class MainWindow(QMainWindow):
         self.inspector.set_organize(bool(self.store.relink_candidates(view.id)))
         advice = visuals.guidance(view, time.time(), max(0, self._beside[view.abs_path.parent] - 1),
                                   len(self.store.relations(view.id, "confirmed")))
-        self.inspector.set_guidance(advice.why, advice.how)
+        self.inspector.set_guidance(advice.why, advice.how, advice.folder)
 
     def _more_members(self) -> None:
         view = self.gallery.current_view()
@@ -517,6 +461,28 @@ class MainWindow(QMainWindow):
         index = box.findData(data)
         box.setCurrentIndex(0 if index == box.currentIndex() else max(index, 0))
 
+    def show_folder(self, folder: str) -> None:
+        """Show everything under one folder, support files and grouped items included, so a single file is seen with what is around it."""
+        for box in (self.kind_box, self.age_box):
+            box.blockSignals(True)
+            box.setCurrentIndex(0)
+            box.blockSignals(False)
+        for check, state in ((self.hide_support, False), (self.individual, True)):
+            check.blockSignals(True)
+            check.setChecked(state)
+            check.blockSignals(False)
+        self.search.blockSignals(True)
+        self.search.clear()
+        self.search.blockSignals(False)
+        view = self.gallery.current_view()
+        self._folder = visuals.folder_path(view, folder) if view else None
+        self.nav.setCurrentRow(0)
+        self._filters_changed()
+
+    def clear_folder(self) -> None:
+        self._folder = None
+        self._filters_changed()
+
     def open_from_overview(self, card_id: str) -> None:
         """A card chosen from the overview: show everything again, so the card is certainly in the gallery, then select it."""
         for box in (self.kind_box, self.age_box):
@@ -526,6 +492,7 @@ class MainWindow(QMainWindow):
         self.search.blockSignals(True)
         self.search.clear()
         self.search.blockSignals(False)
+        self._folder = None
         self.nav.setCurrentRow(0)
         self._filters_changed()
         self.select_card(card_id)
@@ -666,7 +633,7 @@ class MainWindow(QMainWindow):
         root_id, scopes = self._queue.pop(0)
         root = Path(next(r["base_path"] for r in self.store.roots() if r["id"] == root_id))
         self._seen, self._scopes = set(), scopes
-        self._scan_started = datetime.now(timezone.utc)  # "a minute apart" is measured between walk starts, not ends
+        self._scan_started = datetime.now(UTC)  # "a minute apart" is measured between walk starts, not ends
         self._thread = ScanThread(root_id, root, self.store.known(root_id), self.limits, self.isolate, scopes,
                                   privacy.rules_for(self.store, root_id))
         self._thread.entry.connect(lambda item, rid=root_id: self._on_entry(rid, item))

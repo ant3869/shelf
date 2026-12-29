@@ -105,7 +105,7 @@ Segoe UI and Consolas; to bundle them, drop the `.ttf` files into `shelf_app/ass
 ## Test it
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest                 # 294 pass
+.\.venv\Scripts\python.exe -m pytest                 # 301 pass
 .\.venv\Scripts\python.exe -B checks\check_baseline.py   # the frozen reference: Ran 9 tests, OK
 .\.venv\Scripts\python.exe tools\screenshots.py      # docs\screenshots\*.png (headless)
 ```

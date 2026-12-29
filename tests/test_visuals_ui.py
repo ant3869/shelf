@@ -66,6 +66,49 @@ def test_selecting_a_card_swaps_the_overview_for_why_and_how(window):
     assert window.inspector.kind.styleSheet() == f"color: {DARK.blue};"
 
 
+def test_support_files_are_hidden_by_default_and_come_back_when_asked(window, monkeypatch):
+    from dataclasses import replace
+
+    from shelf_app import compose
+    real = compose.compose
+    monkeypatch.setattr(compose, "compose", lambda c: replace(real(c), rel_path="pkg/__init__.py") if c.rel_path.endswith("whatever.py") else real(c))
+    target = card_of(window.store, "Downloads/whatever.py").id
+    window.refresh()
+    shown = lambda: {window.model.view_at(i).id for i in range(window.model.rowCount())}  # noqa: E731
+    assert window.hide_support.isChecked() and target not in shown() and len(shown()) == TOP_LEVEL - 1
+    window.hide_support.setChecked(False)
+    assert target in shown()
+
+
+def test_the_status_bar_counts_hidden_support_files_and_a_folder_button_shows_them(window, monkeypatch):
+    from dataclasses import replace
+
+    from shelf_app import compose
+    real = compose.compose
+    def moved(c):
+        view = real(c)
+        if not view.rel_path.endswith("whatever.py"):
+            return view
+        rel = "ComfyUI/custom_nodes/Nodes/__init__.py"  # as if the scan had found it there
+        return replace(view, rel_path=rel, abs_path=view.abs_path.parents[1] / rel)
+
+    monkeypatch.setattr(compose, "compose", moved)
+    target = card_of(window.store, "Downloads/whatever.py").id
+    window.refresh()
+    assert window.count_label.text() == f"{TOP_LEVEL - 1} of 16 cards · 1 support file hidden"
+    window.hide_support.setChecked(False)
+    assert window.count_label.text() == f"{TOP_LEVEL} of 16 cards"
+    window.select_card(target)
+    assert window.inspector.folder_button.isVisible() and window.inspector.folder_button.text() == "Show everything in “Nodes”"
+    window.individual.setChecked(False)
+    window.inspector.folder_button.click()
+    assert not window.hide_support.isChecked() and window.individual.isChecked()
+    assert window.search.text() == "" and window.folder_chip.isVisible() and window.folder_chip.text() == "Folder: Nodes  ✕"
+    assert window.model.rowCount() == 1 and window.model.view_at(0).id == target
+    window.folder_chip.click()
+    assert not window.folder_chip.isVisible() and window.flt.folder is None
+
+
 def test_tiles_are_drawn_in_their_family_colours(window):
     image = window.gallery.viewport().grab().toImage()
     seen = {QColor(image.pixel(x, y)).name() for x in range(0, image.width(), 2) for y in range(0, image.height(), 2)}

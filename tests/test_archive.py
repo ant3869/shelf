@@ -1,7 +1,6 @@
 """A6: a package shows what is inside it, safely, without extracting anything."""
 from __future__ import annotations
 
-import io
 import zipfile
 from pathlib import Path
 
@@ -11,7 +10,7 @@ from shelf_app import demo, readers, scan
 from shelf_app.compose import compose
 from shelf_app.policy import Limits
 
-from conftest import card_of, view_of
+from conftest import view_of
 
 
 def make_zip(path: Path, members: dict[str, bytes | str]) -> Path:

@@ -171,7 +171,7 @@ def _read_python(path: Path, text: str, warnings: list[str]) -> Evidence:
         if comment:
             purpose = _trim(comment[0])
             claims.append(Claim("purpose", purpose, "leading_comment", comment[1]))
-        names = [(m.group(1), i) for i, l in enumerate(lines, 1) if (m := re.match(r"\s*(?:async\s+)?def\s+(\w+)", l))]
+        names = [(m.group(1), i) for i, text in enumerate(lines, 1) if (m := re.match(r"\s*(?:async\s+)?def\s+(\w+)", text))]
         if names:
             claims.append(Claim("functions", "Defines: " + ", ".join(n for n, _ in names[:5]), "text_scan", names[0][1]))
         return Evidence(PY_READER, "partial", tuple(claims), _tile(path, "Python", purpose, claims), {"kind": "Python"}, tuple(warnings))

@@ -5,10 +5,11 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from importlib import resources
 from pathlib import Path
-from typing import Any, Iterator, NamedTuple
+from typing import Any, NamedTuple
+from collections.abc import Iterator
 
 from .model import Cover, Evidence, Outcome
 from .policy import MISSING_CONFIRM_SECONDS, POLICY_VERSION
@@ -20,7 +21,7 @@ LINKED = "linked"  # a relation the owner made by hand
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 @dataclass(frozen=True)
@@ -78,7 +79,7 @@ class Store:
         self.conn = conn
 
     @classmethod
-    def open(cls, path: Path) -> "Store":
+    def open(cls, path: Path) -> Store:
         path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(path, isolation_level=None, timeout=10)
         conn.row_factory = sqlite3.Row
@@ -248,7 +249,7 @@ class Store:
                 self.conn.execute("UPDATE roots SET boundary=COALESCE(boundary, ?) WHERE id=?", (_now(), root_id))
         if not complete:
             return 0
-        now = now or datetime.now(timezone.utc)
+        now = now or datetime.now(UTC)
         sql, args = "SELECT id, gone_since FROM files WHERE root_id=? AND status='present'", [root_id]
         if scope:
             sql += " AND (rel_path=? OR substr(rel_path, 1, ?)=?)"
