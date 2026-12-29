@@ -11,6 +11,7 @@ every release upgrades older catalogs in place when they are opened.
 ### Added
 - **Show everything in this folder**: the inspector has a button that filters the gallery to the folder a card probably belongs to
   (the add-on folder for a `custom_nodes` file), with support files and grouped items included, so one file is seen with what is around it.
+  It matches the real folder and what is under it (not look-alike names), and a "Folder: …" chip in the rail clears it.
 - The status bar says how many support files are hidden ("60 of 88 cards · 12 support files hidden").
 - **Lint**: ruff runs in CI and is a `lint` extra (`pip install -e ".[test,lint]"`).
 - **Smarter "Why you might have it"**: it now reads the folders a file sits in. A file in `ComfyUI/custom_nodes/<add-on>/` says it is

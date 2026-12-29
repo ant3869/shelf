@@ -135,6 +135,28 @@ def test_the_folders_around_a_file_say_what_it_is_part_of(scanned):
     assert visuals.support_reason(replace(base, rel_path="tools/psmod/Admin.psd1", kind="powershell"))
 
 
+def test_install_markers_match_whole_folder_names_only(scanned):
+    base = view_of(scanned[0], "Downloads/whatever.py")
+    for rel in (".github/scripts/check.py", "venv-tools/run.py", "my.gitignore/x.py", "node_modules_notes/a.py"):
+        assert visuals.support_reason(replace(base, rel_path=rel)) == "", rel
+    for rel in (".git/hooks/pre.py", "p/.venv/x.py", "p/node_modules/a/b.py", "p/venv/x.py", "p/site-packages/y/z.py"):
+        assert visuals.support_reason(replace(base, rel_path=rel)), rel
+    assert any("ComfyUI_windows_portable" in line for line in
+               visuals.guidance(replace(base, rel_path="ComfyUI_windows_portable/x.py"), NOW).why)  # tool names may be a prefix
+
+
+def test_the_folder_filter_matches_the_folder_and_what_is_under_it_not_look_alikes(scanned):
+    base = view_of(scanned[0], "Downloads/whatever.py")
+    root = base.abs_path.parents[1]
+    names = ("tools/a.py", "tools/sub/b.py", "tools-backup/c.py", "notes/tools.py")
+    views = [replace(base, id=n, rel_path=n, abs_path=root / n) for n in names]
+    other_root = replace(base, id="other", rel_path="tools/d.py", abs_path=root.parent / "elsewhere" / "tools" / "d.py")
+    chosen = visuals.folder_path(views[0], "tools")
+    assert chosen == root / "tools"
+    got = {v.id for v in query.select([*views, other_root], query.Filter(folder=chosen), NOW)}
+    assert got == {"tools/a.py", "tools/sub/b.py"}
+
+
 def test_a_real_script_is_not_a_support_file_and_your_own_marks_are_never_overridden(scanned):
     base = view_of(scanned[0], "Downloads/whatever.py")
     assert visuals.support_reason(base) == ""

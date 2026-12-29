@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from .compose import CardView
 
@@ -214,7 +214,9 @@ def _ecosystems(dirs: tuple[str, ...]) -> list[tuple[int, str, str, str]]:
     found = []
     for i, name in enumerate(dirs):
         key = name.casefold()
-        match = next(((what, role) for prefix, what, role in _ECOSYSTEMS if key.startswith(prefix)), None)
+        # Markers with a role must be the whole folder name (".git" is not ".github", "venv" is not "venv-tools");
+        # tool names may be a prefix ("ComfyUI_windows_portable").
+        match = next(((what, role) for prefix, what, role in _ECOSYSTEMS if (key == prefix if role else key.startswith(prefix))), None)
         if match:
             found.append((i, name, *match))
     return found
@@ -231,6 +233,14 @@ def _folder(dirs: tuple[str, ...], found: list[tuple[int, str, str, str]]) -> st
 def _container(dirs: tuple[str, ...], found: list[tuple[int, str, str, str]]) -> str:
     """Just the name of that folder."""
     return _folder(dirs, found).rpartition("/")[2]
+
+
+def folder_path(view: CardView, folder: str) -> Path:
+    """The real folder for a relative `folder` path (as `Guidance.folder` gives it) on the same scanned root as `view`."""
+    root = view.abs_path
+    for _part in PurePosixPath(view.rel_path).parts:
+        root = root.parent
+    return root / folder
 
 
 @lru_cache(maxsize=8192)

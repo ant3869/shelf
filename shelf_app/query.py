@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 from . import visuals
 from .compose import CardView
@@ -19,6 +20,7 @@ class Filter:
     collection: str = ""  # a collection id, used with section "collection"
     age: str = ""  # an AgeBucket key from visuals: only cards last touched in that window
     hide_support: bool = False  # leave out files that only make sense with their folder (__init__.py, installed libraries)
+    folder: Path | None = None  # only cards at or under this real folder (never a text match: "tools" is not "tools-backup")
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,8 @@ def select(views: list[CardView], flt: Filter, now: float | None = None) -> list
         if flt.kinds and v.kind not in flt.kinds:
             continue
         if flt.hide_support and flt.section in ("library", "inbox") and visuals.support_reason(v):
+            continue
+        if flt.folder and flt.folder != v.abs_path and flt.folder not in v.abs_path.parents:
             continue
         if flt.age and getattr(visuals.bucket_of(v.touched, clock), "key", None) != flt.age:
             continue

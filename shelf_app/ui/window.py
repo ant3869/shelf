@@ -39,6 +39,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.store, self.limits, self._reveal, self.isolate = store, limits, reveal, isolate
         self._pick_folder = pick_folder or self._dialog_pick_folder
+        self._folder: Path | None = None  # set by "Show everything in this folder"; cleared by the chip in the rail
         self.flt = query.Filter(hide_support=True)  # matches the "Hide support files" box, which starts ticked
         self._views: list[compose.CardView] = []
         self._titles: dict[str, str] = {}
@@ -184,6 +185,12 @@ class MainWindow(QMainWindow):
         self.search.setAccessibleName("Filter text")
         self.search.textChanged.connect(self._filters_changed)
         col.addWidget(self.search)
+        self.folder_chip = QPushButton()
+        self.folder_chip.setAccessibleName("Showing one folder. Click to show everything again")
+        self.folder_chip.setToolTip("Only this folder is shown. Click to show everything again.")
+        self.folder_chip.clicked.connect(self.clear_folder)
+        self.folder_chip.hide()
+        col.addWidget(self.folder_chip)
         col.addStretch(1)
         col.addWidget(self.sources)
         self.version_label = QLabel(f"Shelf v{__version__}")
@@ -237,7 +244,10 @@ class MainWindow(QMainWindow):
         family = visuals.family(kind.partition(":")[2]) if kind.startswith("family:") else None
         kinds = frozenset(family.kinds) if family else frozenset({kind}) if kind else frozenset()
         self.flt = query.Filter(section, kinds, self.search.text(), self.individual.isChecked(), collection,
-                                self.age_box.currentData() or "", self.hide_support.isChecked())
+                                self.age_box.currentData() or "", self.hide_support.isChecked(), self._folder)
+        self.folder_chip.setVisible(self._folder is not None)
+        if self._folder is not None:
+            self.folder_chip.setText(f"Folder: {self._folder.name}  ✕")
         self.delete_collection_button.setEnabled(section == "collection")
         self.seen_all_button.setVisible(section == "inbox")
         self.refresh()
@@ -462,9 +472,15 @@ class MainWindow(QMainWindow):
             check.setChecked(state)
             check.blockSignals(False)
         self.search.blockSignals(True)
-        self.search.setText(folder)
+        self.search.clear()
         self.search.blockSignals(False)
+        view = self.gallery.current_view()
+        self._folder = visuals.folder_path(view, folder) if view else None
         self.nav.setCurrentRow(0)
+        self._filters_changed()
+
+    def clear_folder(self) -> None:
+        self._folder = None
         self._filters_changed()
 
     def open_from_overview(self, card_id: str) -> None:
@@ -476,6 +492,7 @@ class MainWindow(QMainWindow):
         self.search.blockSignals(True)
         self.search.clear()
         self.search.blockSignals(False)
+        self._folder = None
         self.nav.setCurrentRow(0)
         self._filters_changed()
         self.select_card(card_id)
